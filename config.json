@@ -1,0 +1,42 @@
+{
+  "sensors": [
+    {
+      "id": "LivingPresenceDetector",
+      "type": "presence"
+    },
+    {
+      "id": "MainBedroomDoor",
+      "type": "contact"
+    },
+    {
+      "id": "LivingDoor1",
+      "type": "contact"
+    },
+    {
+      "id": "LivingDoor2",
+      "type": "contact"
+    },
+    {
+      "id": "SmallBedroomWindow",
+      "type": "contact"
+    },
+    {
+      "id": "BathroomWindow",
+      "type": "contact"
+    },
+    {
+      "id": "OutdoorSiren",
+      "type": "siren"
+    }
+  ],
+  "actuators": [
+    {
+      "id": "OutdoorSiren",
+      "type": "siren"
+    },
+    {
+      "id": "LivingRoomLight",
+      "type": "light"
+    }
+  ]
+}
