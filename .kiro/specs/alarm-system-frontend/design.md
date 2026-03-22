@@ -2,7 +2,7 @@
 
 ## Overview
 
-The Alarm System Frontend is a React-based single-page application that provides a real-time interface for monitoring and controlling a Home Assistant alarm system. The application communicates with an existing backend API via REST endpoints and WebSocket connections to provide immediate updates when sensor or alarm states change.
+The Alarm System Frontend is a React 19 PWA (Progressive Web App) that provides a real-time interface for monitoring and controlling a Home Assistant alarm system. The application communicates with an Express + Socket.IO backend via REST endpoints and WebSocket connections to provide immediate updates when sensor or alarm states change. Authentication is handled by AWS Cognito, and push notifications are delivered via the Web Push protocol (VAPID).
 
 The frontend architecture follows React best practices with functional components, custom hooks for state management, and a service layer for API communication. The design emphasizes a minimalist, Apple-inspired aesthetic with iOS-style toggle switches and smooth animations.
 
@@ -12,7 +12,7 @@ The frontend architecture follows React best practices with functional component
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│                     React Application                        │
+│                     React 19 Application                     │
 │  ┌───────────────────────────────────────────────────────┐  │
 │  │              Presentation Layer                       │  │
 │  │  ┌──────────┐  ┌──────────┐  ┌──────────────────┐   │  │
@@ -25,10 +25,19 @@ The frontend architecture follows React best practices with functional component
 │  └──────────────────────┼────────────────────────────────┘  │
 │                         │                                    │
 │  ┌──────────────────────┼────────────────────────────────┐  │
+│  │              Auth Layer                               │  │
+│  │  ┌──────────────────────────────────────────────┐    │  │
+│  │  │  AuthContext (Cognito) + ProtectedRoute       │    │  │
+│  │  │  useAuthSetup → token injection into API/WS   │    │  │
+│  │  └──────────────────────────────────────────────┘    │  │
+│  └──────────────────────┼────────────────────────────────┘  │
+│                         │                                    │
+│  ┌──────────────────────┼────────────────────────────────┐  │
 │  │              State Management Layer                   │  │
 │  │  ┌──────────────────────────────────────────────┐    │  │
 │  │  │  Custom Hooks (useAlarm, useSensors,         │    │  │
-│  │  │               useWebSocket)                   │    │  │
+│  │  │  useWebSocket, useNotifications,             │    │  │
+│  │  │  useServiceWorker, useAuthSetup)             │    │  │
 │  │  └──────────────────────────────────────────────┘    │  │
 │  └──────────────────────┼────────────────────────────────┘  │
 │                         │                                    │
@@ -36,7 +45,7 @@ The frontend architecture follows React best practices with functional component
 │  │              Service Layer                            │  │
 │  │  ┌──────────────┐  ┌──────────────┐  ┌────────────┐ │  │
 │  │  │ API Service  │  │   WebSocket  │  │   Types    │ │  │
-│  │  │              │  │   Service    │  │            │ │  │
+│  │  │ (+ auth)     │  │   Service    │  │            │ │  │
 │  │  └──────────────┘  └──────────────┘  └────────────┘ │  │
 │  └──────────────────────┼────────────────────────────────┘  │
 └─────────────────────────┼──────────────────────────────────┘
@@ -44,52 +53,56 @@ The frontend architecture follows React best practices with functional component
                           ▼
               ┌───────────────────────┐
               │   Backend API         │
-              │  (localhost:3000)     │
+              │  (VITE_API_BASE_URL)  │
               │                       │
-              │  REST + WebSocket     │
+              │  REST + Socket.IO     │
+              │  + Web Push (VAPID)   │
               └───────────────────────┘
 ```
 
 ### Technology Stack
 
-- **React 18+**: UI framework with functional components and hooks
+- **React 19**: UI framework with functional components and hooks
 - **TypeScript**: Type safety and better developer experience
+- **Vite**: Build tool and dev server
 - **Socket.IO Client**: WebSocket communication for real-time updates
 - **CSS Modules**: Scoped component styling
 - **clsx**: Utility for conditional CSS class composition
 - **CSS Variables**: Theming and design tokens
 - **Fetch API**: HTTP requests to REST endpoints
+- **AWS Amplify**: Cognito authentication integration
+- **React Router**: Client-side routing with protected routes
 - **Service Worker**: PWA support, offline functionality, and push notifications
-- **Web Push API**: Push notification delivery
+- **Web Push API + VAPID**: Push notification delivery (backend sends via `web-push` library)
 - **IndexedDB**: Client-side storage for offline data caching
 
 ### Communication Patterns
 
-1. **Initial Load**: REST API calls to fetch current state
-2. **Real-Time Updates**: WebSocket events for state changes
+1. **Initial Load**: REST API calls to fetch current state (with Cognito JWT in Authorization header)
+2. **Real-Time Updates**: Socket.IO events for state changes (with JWT in handshake auth)
 3. **User Actions**: REST API calls with optimistic UI updates
-4. **Error Recovery**: Automatic reconnection and state synchronization
-5. **Push Notifications**: Service worker receives push events from backend
+4. **Error Recovery**: Automatic reconnection with exponential backoff, plus immediate reconnect on `visibilitychange` (app resume from background)
+5. **Push Notifications**: Backend sends VAPID web push to all registered subscribers on alarm trigger; service worker displays notification
 6. **Offline Mode**: Service worker serves cached data when offline
+7. **Authentication**: Cognito login → JWT tokens → injected into API and WebSocket via `useAuthSetup` hook
 
 ## Components and Interfaces
 
 ### Component Hierarchy
 
 ```
-App
-├── Header
-│   └── ConnectionStatus
-├── AlarmControl
-│   ├── AlarmStateDisplay
-│   └── AlarmActionButtons
-├── SensorList
-│   └── SensorCard (multiple)
-│       ├── SensorIcon
-│       ├── SensorInfo
-│       └── ToggleSwitch
-├── ErrorNotification
-└── NotificationPermissionPrompt
+BrowserRouter
+├── /login → Login
+└── / → ProtectedRoute
+         └── App
+             ├── ConnectionStatus
+             ├── ErrorNotificationContainer
+             ├── NotificationPermissionPrompt
+             ├── Header
+             ├── AlarmControl
+             └── SensorList
+                 └── SensorCard (multiple)
+                     └── ToggleSwitch
 ```
 
 ### Core Components
@@ -254,19 +267,21 @@ function useSensors(): UseSensorsReturn
 interface UseWebSocketReturn {
   isConnected: boolean;
   error: string | null;
-  subscribe: (event: string, handler: (data: any) => void) => void;
-  unsubscribe: (event: string, handler: (data: any) => void) => void;
+  subscribe: (event: string, handler: (data: unknown) => void) => void;
+  unsubscribe: (event: string, handler: (data: unknown) => void) => void;
 }
 
-function useWebSocket(url: string): UseWebSocketReturn
+function useWebSocket(url?: string): UseWebSocketReturn
 ```
 
 **Responsibilities**:
-- Establish WebSocket connection
+- Establish WebSocket connection on mount
 - Handle connection lifecycle (connect, disconnect, reconnect)
-- Provide event subscription mechanism
+- Provide event subscription mechanism with handler tracking via ref
 - Track connection status
-- Implement automatic reconnection logic
+- Implement automatic reconnection logic (delegated to WebSocketService)
+- Listen for `visibilitychange` events and call `reconnectNow()` when app returns from background
+- Clean up all tracked handlers and disconnect on unmount
 
 #### useNotifications Hook
 **Purpose**: Manage push notification permissions and subscriptions
@@ -313,6 +328,19 @@ function useServiceWorker(): UseServiceWorkerReturn
 - Handle registration errors
 - Track registration status
 
+#### useAuthSetup Hook
+**Purpose**: Wire authentication tokens into API and WebSocket services
+
+```typescript
+function useAuthSetup(): void
+```
+
+**Responsibilities**:
+- Set the token provider on the API service (so all requests include the Cognito JWT)
+- Set the token provider on the WebSocket service (so Socket.IO handshake includes the JWT)
+- Set the unauthorized handler on the API service (logout on 401)
+- Called once at the App root level
+
 ### Service Layer
 
 #### API Service
@@ -326,36 +354,50 @@ interface APIService {
   armSensor(sensorId: string): Promise<void>;
   disarmSensor(sensorId: string): Promise<void>;
   controlAlarm(action: 'activate' | 'disable' | 'stop'): Promise<void>;
+  getVapidPublicKey(): Promise<string>;
   registerPushSubscription(subscription: PushSubscription): Promise<void>;
   unregisterPushSubscription(endpoint: string): Promise<void>;
+  setTokenProvider(provider: () => Promise<string | null>): void;
+  setUnauthorizedHandler(handler: () => void): void;
 }
 ```
 
 **Implementation Details**:
-- Base URL: http://localhost:3000
-- Error handling with descriptive messages
-- Request timeout handling
-- Response validation
+- Base URL: configurable via `VITE_API_BASE_URL` env var (defaults to `http://localhost:3000`)
+- All requests include Cognito JWT in `Authorization: Bearer <token>` header (via token provider)
+- 401 responses trigger the unauthorized handler (logout + redirect to login)
+- Error handling with descriptive messages via custom `APIError` class
+- Request timeout handling (10 seconds via AbortController)
+- Response validation; handles 204/201 no-body responses
 
 #### WebSocket Service
 **Purpose**: Manage WebSocket connection using Socket.IO
 
 ```typescript
 interface WebSocketService {
-  connect(): void;
+  connect(): Promise<void>;
   disconnect(): void;
   on(event: string, handler: (data: any) => void): void;
-  off(event: string, handler: (data: any) => void): void;
+  off(event: string, handler?: (data: any) => void): void;
   isConnected(): boolean;
+  reconnectNow(): void;
+  setTokenProvider(provider: () => Promise<string | null>): void;
 }
 ```
+
+**Implementation Details**:
+- URL configurable via `VITE_API_BASE_URL` env var
+- Cognito JWT passed in Socket.IO `auth` option during handshake
+- Manual reconnection management with exponential backoff (1s → 30s, max 10 attempts)
+- `reconnectNow()` resets backoff and reconnects immediately (used on `visibilitychange`)
+- Pending handler buffer: handlers registered before `connect()` are queued and applied once the socket is created
 
 **Events**:
 - `sensor:update` - Sensor state changed
 - `alarm:update` - Alarm state changed
 - `connect` - Connection established
 - `disconnect` - Connection lost
-- `error` - Connection error
+- `connect_error` - Connection error
 
 #### Service Worker
 **Purpose**: Enable PWA features, offline support, and push notifications
@@ -418,10 +460,9 @@ type SensorType =
 interface Sensor {
   id: string;
   type: SensorType;
-  armed: boolean;
-  state: any; // Sensor-specific state data
-  name?: string;
-  location?: string;
+  isArmed: boolean;
+  isInAlarm: boolean;
+  properties: Record<string, unknown>;
 }
 ```
 
@@ -882,7 +923,8 @@ A property is a characteristic or behavior that should hold true across all vali
 - Gracefully ignore invalid messages without crashing
 
 **Reconnection Strategy**:
-- On disconnect: Attempt automatic reconnection
+- On disconnect: Attempt automatic reconnection with exponential backoff (1s → 30s, max 10 attempts)
+- On `visibilitychange` (app resume): Call `reconnectNow()` to bypass backoff and reconnect immediately
 - On reconnect: Fetch fresh state from REST API to ensure consistency
 - During reconnection: Show "Reconnecting..." status
 

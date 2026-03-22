@@ -2,16 +2,16 @@
 
 ## Overview
 
-This implementation plan breaks down the React-based alarm system frontend into discrete coding tasks. The application will be built using React 18+ with TypeScript, featuring real-time WebSocket updates, PWA capabilities with push notifications, and AWS Cognito authentication. Each task builds incrementally, with testing integrated throughout to validate functionality early.
+This implementation plan breaks down the React-based alarm system frontend into discrete coding tasks. The application is built using React 19 with TypeScript and Vite, featuring real-time Socket.IO updates, PWA capabilities with VAPID web push notifications, and AWS Cognito authentication. Each task builds incrementally, with testing integrated throughout to validate functionality early.
 
 ## Tasks
 
 - [x] 1. Project setup and configuration
-  - Initialize React project with TypeScript and Vite
-  - Install dependencies: react, react-dom, socket.io-client, clsx, fast-check, @testing-library/react, jest, msw, aws-amplify
+  - Initialize React 19 project with TypeScript and Vite
+  - Install dependencies: react, react-dom, socket.io-client, clsx, fast-check, @testing-library/react, jest, msw, aws-amplify, react-router-dom
   - Configure TypeScript with strict mode
   - Set up Jest and React Testing Library
-  - Create project directory structure (components, hooks, services, styles)
+  - Create project directory structure (components, hooks, services, styles, contexts, config, types)
   - _Requirements: 10.1, 10.2, 10.3, 10.4, 10.5_
 
 - [x] 2. Define core types and data models
@@ -31,10 +31,12 @@ This implementation plan breaks down the React-based alarm system frontend into 
   - [x] 4.1 Create API service with REST endpoints
     - Implement getHealth(), getSensors(), getAlarmState()
     - Implement armSensor(), disarmSensor(), controlAlarm()
-    - Implement registerPushSubscription(), unregisterPushSubscription()
-    - Add error handling with descriptive messages
-    - Add request timeout handling (5-10 seconds)
-    - _Requirements: 1.1, 2.1, 2.2, 3.1, 4.1, 4.2, 4.3, 7.1, 7.3, 8.7_
+    - Implement getVapidPublicKey(), registerPushSubscription(), unregisterPushSubscription()
+    - Implement setTokenProvider(), setUnauthorizedHandler() for auth integration
+    - Add error handling with descriptive messages via custom APIError class
+    - Add request timeout handling (10 seconds via AbortController)
+    - Handle 204/201 no-body responses
+    - _Requirements: 1.1, 2.1, 2.2, 3.1, 4.1, 4.2, 4.3, 7.1, 7.3, 8.7, 9.7_
   
   - [ ]* 4.2 Write unit tests for API service
     - Test request formatting and response parsing
@@ -49,7 +51,10 @@ This implementation plan breaks down the React-based alarm system frontend into 
 - [ ] 5. Implement WebSocket service layer
   - [x] 5.1 Create WebSocket service with Socket.IO
     - Implement connect(), disconnect(), on(), off(), isConnected()
-    - Handle connection lifecycle events (connect, disconnect, error)
+    - Implement reconnectNow() for immediate reconnection on app resume
+    - Implement setTokenProvider() for Cognito JWT auth in handshake
+    - Implement pending handler buffer for handlers registered before connect()
+    - Handle connection lifecycle events (connect, disconnect, connect_error)
     - Implement exponential backoff reconnection (max 10 attempts, 1s to 30s)
     - Listen for sensor:update and alarm:update events
     - _Requirements: 5.1, 5.4, 5.5, 5.6_
@@ -63,10 +68,11 @@ This implementation plan breaks down the React-based alarm system frontend into 
 
 - [ ] 6. Implement AWS Cognito authentication
   - [x] 6.1 Configure AWS Amplify with Cognito
-    - Set up Amplify configuration with Cognito User Pool
-    - Create authentication context provider
-    - Implement login, logout, and token refresh functions
-    - _Requirements: 9.1, 9.4, 9.5, 9.10_
+    - Set up Amplify configuration with Cognito User Pool (region, pool ID, client ID from env vars)
+    - Create AuthContext provider with login, logout, getAccessToken, refreshSession, completeNewPassword
+    - Handle CONFIRM_SIGN_IN_WITH_NEW_PASSWORD_REQUIRED challenge
+    - Implement token refresh via fetchAuthSession
+    - _Requirements: 9.1, 9.4, 9.5, 9.10, 9.11_
   
   - [x] 6.2 Create Login component
     - Build login form with email and password fields
@@ -82,8 +88,10 @@ This implementation plan breaks down the React-based alarm system frontend into 
     - _Requirements: 9.2, 9.9_
   
   - [x] 6.4 Add authentication to API service
-    - Include Cognito access token in all API request headers
-    - Handle 401 responses by redirecting to login
+    - Create useAuthSetup hook to inject Cognito token provider into API and WebSocket services
+    - Include Cognito access token in all API request headers via Authorization: Bearer
+    - Include Cognito JWT in Socket.IO handshake auth
+    - Handle 401 responses by triggering logout via unauthorized handler
     - _Requirements: 9.7_
   
   - [ ]* 6.5 Write unit tests for authentication
@@ -114,17 +122,19 @@ This implementation plan breaks down the React-based alarm system frontend into 
   - [x] 8.3 Create useWebSocket hook
     - Establish WebSocket connection on mount
     - Track connection status
-    - Provide subscribe() and unsubscribe() methods
-    - Implement automatic reconnection
-    - Clean up on unmount
+    - Provide subscribe() and unsubscribe() methods with handler tracking via ref
+    - Listen for visibilitychange events and call reconnectNow() on app resume
+    - Implement automatic reconnection (delegated to WebSocketService)
+    - Clean up all tracked handlers and disconnect on unmount
     - _Requirements: 5.1, 5.4, 5.5, 5.6_
   
   - [x] 8.4 Create useNotifications hook
     - Check notification API support
     - Provide requestPermission() method
-    - Implement subscribe() and unsubscribe() for push notifications
-    - Provide sendNotification() for local notifications
-    - Handle permission state changes
+    - Implement subscribe(): fetch VAPID key from backend, call pushManager.subscribe(), register with backend
+    - Implement unsubscribe(): unregister from backend, then unsubscribe locally
+    - Provide sendNotification() via service worker registration.showNotification() (required for iOS PWA)
+    - Handle permission state changes (poll every 5 seconds)
     - _Requirements: 8.4, 8.5, 8.6, 8.7_
   
   - [x] 8.5 Create useServiceWorker hook
@@ -330,16 +340,15 @@ This implementation plan breaks down the React-based alarm system frontend into 
 
 - [ ] 17. Implement main App component
   - [x] 17.1 Create App component with state orchestration
-    - Initialize useAlarm, useSensors, useWebSocket hooks
-    - Initialize useNotifications and useServiceWorker hooks
+    - Initialize useAlarm, useSensors, useWebSocket, useNotifications, useServiceWorker, useAuthSetup hooks
     - Fetch initial data on mount
     - Subscribe to WebSocket events (sensor:update, alarm:update)
-    - Handle WebSocket reconnection and state refresh
+    - Handle WebSocket reconnection and state refresh (fetch fresh data on reconnect)
+    - Auto-subscribe to push notifications when permission already granted
     - Manage error state and display
-    - Render Header, AlarmControl, SensorList, ErrorNotification components
-    - Render NotificationPermissionPrompt and ConnectionStatus
+    - Render ConnectionStatus, ErrorNotificationContainer, NotificationPermissionPrompt, AlarmControl, SensorList
     - Create App.module.css with layout styling
-    - _Requirements: 1.1, 1.3, 1.5, 3.1, 3.4, 5.1, 5.2, 5.3, 5.6, 7.1, 7.3, 8.6_
+    - _Requirements: 1.1, 1.3, 1.5, 3.1, 3.4, 5.1, 5.2, 5.3, 5.6, 7.1, 7.3, 8.6, 8.9_
   
   - [ ]* 17.2 Write integration tests for App component
     - Test initial data loading
@@ -354,15 +363,18 @@ This implementation plan breaks down the React-based alarm system frontend into 
 
 - [ ] 18. Implement routing and authentication flow
   - [x] 18.1 Set up React Router with protected routes
-    - Create router configuration
-    - Wrap main app with ProtectedRoute
-    - Configure login route
+    - Create BrowserRouter configuration in main.tsx
+    - /login route → Login component (public)
+    - / route → ProtectedRoute wrapping App (requires auth)
+    - Catch-all route → redirect to /
     - Handle authentication redirects
     - _Requirements: 9.2, 9.5, 9.9_
   
-  - [x] 18.2 Create main entry point (index.tsx)
-    - Render App with Router and AuthProvider
-    - Register service worker
+  - [x] 18.2 Create main entry point (main.tsx)
+    - Configure AWS Amplify
+    - Render App with BrowserRouter, AuthProvider, and Routes
+    - Register service worker (production only, or when VITE_SW_ENABLED)
+    - Periodic service worker update check (every hour)
     - _Requirements: 8.3, 9.1, 10.1_
   
   - [ ]* 18.3 Write integration tests for authentication flow
