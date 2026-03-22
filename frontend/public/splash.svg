@@ -1,0 +1,27 @@
+<svg width="1242" height="2688" viewBox="0 0 1242 2688" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <!-- Background gradient -->
+  <rect width="1242" height="2688" fill="url(#gradient)"/>
+  <defs>
+    <linearGradient id="gradient" x1="621" y1="0" x2="621" y2="2688" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#1a1a2e"/>
+      <stop offset="1" stop-color="#0f0f1e"/>
+    </linearGradient>
+  </defs>
+  
+  <!-- Shield icon -->
+  <g transform="translate(471, 1144)">
+    <path d="M150 0L300 50V150C300 250 250 350 150 400C50 350 0 250 0 150V50L150 0Z" fill="#007AFF" opacity="0.2"/>
+    <path d="M150 20L280 65V150C280 240 235 330 150 375C65 330 20 240 20 150V65L150 20Z" fill="#007AFF"/>
+    <path d="M150 60L100 85V150C100 190 120 230 150 250C180 230 200 190 200 150V85L150 60Z" fill="white"/>
+  </g>
+  
+  <!-- App name -->
+  <text x="621" y="1650" font-family="system-ui, -apple-system, sans-serif" font-size="64" font-weight="600" fill="white" text-anchor="middle">
+    Alarm System
+  </text>
+  
+  <!-- Subtitle -->
+  <text x="621" y="1720" font-family="system-ui, -apple-system, sans-serif" font-size="32" font-weight="400" fill="#8E8E93" text-anchor="middle">
+    Home Security
+  </text>
+</svg>

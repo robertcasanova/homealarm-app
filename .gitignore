@@ -37,3 +37,9 @@ coverage/
 # Temporary files
 *.tmp
 .cache/
+
+# Docker
+homeassistant-config/
+
+# SQLite data (use volume in Docker)
+backend/data/

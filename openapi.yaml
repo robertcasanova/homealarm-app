@@ -1,0 +1,207 @@
+openapi: 3.0.3
+info:
+  title: Home Alarm System API
+  description: API for managing home alarm sensors and alarm state
+  version: 1.0.0
+servers:
+  - url: http://localhost:3000
+    description: Local development server
+
+paths:
+  /health:
+    get:
+      summary: Health check
+      description: Returns the health status of the API
+      responses:
+        '200':
+          description: API is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+
+  /sensors:
+    get:
+      summary: Get all sensors
+      description: Returns a list of all configured sensors with their current state
+      parameters:
+        - name: refresh
+          in: query
+          description: Whether to fetch fresh state from Home Assistant
+          required: false
+          schema:
+            type: string
+            enum: [true, false]
+      responses:
+        '200':
+          description: List of sensors
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SensorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /alarm:
+    get:
+      summary: Get alarm state
+      description: Returns the current state of the alarm system
+      responses:
+        '200':
+          description: Current alarm state
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  state:
+                    $ref: '#/components/schemas/AlarmState'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /sensors/{id}/arm:
+    put:
+      summary: Arm a sensor
+      description: Arms the specified sensor to trigger alarms when conditions are met
+      parameters:
+        - name: id
+          in: path
+          description: Sensor ID (entity_id from Home Assistant)
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Sensor armed successfully
+        '404':
+          description: Sensor not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /sensors/{id}/disarm:
+    put:
+      summary: Disarm a sensor
+      description: Disarms the specified sensor so it won't trigger alarms
+      parameters:
+        - name: id
+          in: path
+          description: Sensor ID (entity_id from Home Assistant)
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Sensor disarmed successfully
+        '404':
+          description: Sensor not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /alarm/{action}:
+    put:
+      summary: Control alarm system
+      description: Activate, disable, or stop the alarm system
+      parameters:
+        - name: action
+          in: path
+          description: Action to perform on the alarm system
+          required: true
+          schema:
+            type: string
+            enum: [activate, disable, stop]
+      responses:
+        '204':
+          description: Action performed successfully
+        '400':
+          description: Invalid action
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+components:
+  schemas:
+    SensorResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Sensor entity ID
+          example: binary_sensor.motion_living_room
+        type:
+          $ref: '#/components/schemas/SensorType'
+        isArmed:
+          type: boolean
+          description: Whether the sensor is armed
+        isInAlarm:
+          type: boolean
+          description: Whether the sensor is currently in alarm state
+        properties:
+          type: object
+          additionalProperties: true
+          description: Device properties from Home Assistant
+
+    SensorType:
+      type: string
+      enum:
+        - presence
+        - temperature
+        - contact
+        - siren
+        - opening
+        - light
+        - switch
+
+    AlarmState:
+      type: string
+      enum:
+        - ALARM
+        - ACTIVE
+        - INACTIVE
+      description: |
+        - ALARM: Alarm is currently ringing
+        - ACTIVE: Alarm is armed and monitoring sensors
+        - INACTIVE: Alarm is disabled
+
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+          description: Error message

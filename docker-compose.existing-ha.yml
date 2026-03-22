@@ -1,0 +1,42 @@
+version: '3.8'
+
+# Use this if you already have Home Assistant running externally
+
+services:
+  backend:
+    build: ./backend
+    image: ${DOCKER_REGISTRY:-}home-alarm-backend
+    container_name: home-alarm-backend
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    volumes:
+      - alarm-data:/app/data
+    env_file:
+      - ./backend/.env
+    environment:
+      - PORT=3000
+    networks:
+      - homeassistant
+
+  frontend:
+    build: ./frontend
+    image: ${DOCKER_REGISTRY:-}home-alarm-frontend
+    container_name: home-alarm-frontend
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    env_file:
+      - ./frontend/.env
+    depends_on:
+      - backend
+    networks:
+      - homeassistant
+
+networks:
+  homeassistant:
+    external: true
+    name: homeassistant_default
+
+volumes:
+  alarm-data:

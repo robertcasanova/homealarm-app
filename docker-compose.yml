@@ -1,0 +1,31 @@
+version: '3.8'
+
+services:
+  backend:
+    build: ./backend
+    image: ${DOCKER_REGISTRY:-}home-alarm-backend
+    container_name: home-alarm-backend
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    volumes:
+      - alarm-data:/app/data
+    env_file:
+      - ./backend/.env
+    environment:
+      - PORT=3000
+
+  frontend:
+    build: ./frontend
+    image: ${DOCKER_REGISTRY:-}home-alarm-frontend
+    container_name: home-alarm-frontend
+    restart: "no"
+    volumes:
+      - /var/www/home-alarm:/dist
+    env_file:
+      - ./frontend/.env
+    depends_on:
+      - backend
+
+volumes:
+  alarm-data:

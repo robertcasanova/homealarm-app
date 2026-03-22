@@ -1,0 +1,65 @@
+/* iOS-style Toggle Switch */
+
+.container {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.toggle {
+  position: relative;
+  width: 51px;
+  height: 31px;
+  background: var(--color-border);
+  border-radius: var(--radius-full);
+  transition: background var(--transition-normal);
+  cursor: pointer;
+  border: none;
+  padding: 0;
+  flex-shrink: 0;
+}
+
+.toggle:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.toggle.checked {
+  background: var(--color-success);
+}
+
+.toggle.disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 27px;
+  height: 27px;
+  background: white;
+  border-radius: 50%;
+  box-shadow: var(--shadow-sm);
+  transition: transform var(--transition-normal);
+  display: block;
+}
+
+.toggle.checked .knob {
+  transform: translateX(20px);
+}
+
+.toggle:active:not(.disabled) .knob {
+  width: 30px;
+}
+
+.toggle.checked:active:not(.disabled) .knob {
+  transform: translateX(17px);
+}
+
+.label {
+  font-size: var(--font-size-md);
+  color: var(--color-text-primary);
+  user-select: none;
+}

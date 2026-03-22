@@ -1,0 +1,30 @@
+{
+  "sensors": [
+    {
+      "id": "binary_sensor.livingdoor1",
+      "type": "contact"
+    },
+    {
+      "id": "binary_sensor.livingroomdoor2",
+      "type": "contact"
+    },
+    {
+      "id": "binary_sensor.bedroomwindow",
+      "type": "contact"
+    },
+    {
+      "id": "binary_sensor.bathroomwindow",
+      "type": "contact"
+    },
+    {
+      "id": "binary_sensor.mainbedroomdoor",
+      "type": "contact"
+    }
+  ],
+  "actuators": [
+    {
+      "id": "siren.alarm_inside_siren",
+      "type": "siren"
+    }
+  ]
+}

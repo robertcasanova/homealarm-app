@@ -1,0 +1,167 @@
+.container {
+  background: var(--color-surface);
+  border-radius: var(--radius-lg);
+  padding: var(--space-xl);
+  box-shadow: var(--shadow-md);
+  margin-bottom: var(--space-xl);
+}
+
+.stateDisplay {
+  text-align: center;
+  padding: var(--space-xl);
+  border-radius: var(--radius-md);
+  margin-bottom: var(--space-lg);
+  transition: all var(--transition-normal);
+  border: 3px solid transparent;
+}
+
+.stateText {
+  font-size: var(--font-size-2xl);
+  font-weight: var(--font-weight-bold);
+  margin: 0 0 var(--space-sm) 0;
+  line-height: var(--line-height-tight);
+}
+
+.stateDescription {
+  font-size: var(--font-size-md);
+  margin: 0;
+  line-height: var(--line-height-normal);
+}
+
+/* Alarm state - red with animation */
+.stateALARM {
+  background: rgba(255, 59, 48, 0.1);
+  border-color: var(--color-alarm);
+  animation: pulse 1.5s ease-in-out infinite;
+}
+
+.stateALARM .stateText {
+  color: var(--color-alarm);
+}
+
+.stateALARM .stateDescription {
+  color: var(--color-alarm);
+  font-weight: var(--font-weight-semibold);
+}
+
+@keyframes pulse {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(255, 59, 48, 0.4);
+  }
+  50% {
+    transform: scale(1.02);
+    box-shadow: 0 0 20px 10px rgba(255, 59, 48, 0);
+  }
+}
+
+/* Active state - green */
+.stateACTIVE {
+  background: rgba(52, 199, 89, 0.1);
+  border-color: var(--color-active);
+}
+
+.stateACTIVE .stateText {
+  color: var(--color-active);
+}
+
+.stateACTIVE .stateDescription {
+  color: var(--color-text-secondary);
+}
+
+/* Inactive state - gray */
+.stateINACTIVE {
+  background: rgba(142, 142, 147, 0.1);
+  border-color: var(--color-inactive);
+}
+
+.stateINACTIVE .stateText {
+  color: var(--color-inactive);
+}
+
+.stateINACTIVE .stateDescription {
+  color: var(--color-text-secondary);
+}
+
+.controls {
+  display: flex;
+  gap: var(--space-md);
+  flex-wrap: wrap;
+}
+
+.button {
+  flex: 1;
+  min-width: 120px;
+  padding: var(--space-md) var(--space-lg);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-semibold);
+  border: none;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  font-family: var(--font-family);
+}
+
+.button:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+}
+
+.button:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.activateButton {
+  background: var(--color-active);
+  color: white;
+}
+
+.activateButton:hover:not(:disabled) {
+  background: #2db84f;
+}
+
+.disableButton {
+  background: var(--color-inactive);
+  color: white;
+}
+
+.disableButton:hover:not(:disabled) {
+  background: #7a7a7f;
+}
+
+.stopButton {
+  background: var(--color-alarm);
+  color: white;
+}
+
+.stopButton:hover:not(:disabled) {
+  background: #e6342a;
+}
+
+/* Mobile responsive */
+@media (max-width: 640px) {
+  .container {
+    padding: var(--space-lg);
+  }
+
+  .stateDisplay {
+    padding: var(--space-lg);
+  }
+
+  .stateText {
+    font-size: var(--font-size-xl);
+  }
+
+  .controls {
+    flex-direction: column;
+  }
+
+  .button {
+    width: 100%;
+  }
+}
